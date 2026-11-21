@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { OFFLINE_HEAD, awbOf, batches, inSalesReport, offlineRows, phone10, type EeOrder } from '../src/lib/easyecom'
+import { OFFLINE_HEAD, awbOf, batches, customOnly, inSalesReport, offlineRows, phone10, problems, rowsOf, type EeOrder } from '../src/lib/easyecom'
 
 const o = (order_no: string, lines: number, invoice_no: string | null = null) =>
   ({ id: order_no, order_no, invoice_no, order_lines: Array.from({ length: lines }, (_, i) => ({ line_no: i + 1, sku: 'TPC01', qty: 5 })) }) as unknown as EeOrder
@@ -43,5 +43,22 @@ describe('Shipped upload clean-up (Easy Ecom error report, 4 Nov)', () => {
     const r = offlineRows([base({ order_no: 'ORD-54', tracking_no: 'D123456' }), base({ order_no: 'ORD-58', tracking_no: 'D123456' }), base({ order_no: 'ORD-60', tracking_no: 'D999999', phone: '+91 62027 91376' })])
     expect(r.slice(1).map((x) => x[col('Tracking Number')])).toEqual(['', '', 'D999999'])
     expect(r[3][col('Billing Address Phone')]).toBe('6202791376')
+  })
+})
+
+describe('custom products stay out of Easy Ecom', () => {
+  const ord = (skus: string[]) => ({ id: 'x', order_no: 'ORD-9', order_date: '2026-11-01', customer_name: 'A', same_as_billing: true, phone: null, tracking_no: null, stage: 'dispatched',
+    invoice_no: 'AT/9', payment_type: 'Credit', billing_pin: '400001', order_lines: skus.map((sku, i) => ({ line_no: i + 1, sku, qty: 2, rate: 10 })) }) as unknown as EeOrder
+  it('leaves custom lines out of the file and the row count', () => {
+    const o = ord(['TPC01', 'CUSTOM-0003'])
+    expect(offlineRows([o]).slice(1).map((r) => r[OFFLINE_HEAD.indexOf('Item SKU Code*')])).toEqual(['TPC01'])
+    expect(rowsOf(o)).toBe(1)
+  })
+  it('does not hold an order back for a custom product', () => {
+    expect(problems(ord(['TPC01', 'CUSTOM-0003']), new Set(['TPC01']))).toEqual([])
+  })
+  it('knows custom-only orders', () => {
+    expect(customOnly(ord(['CUSTOM-0003', 'CUSTOM-0005']))).toBe(true)
+    expect(customOnly(ord(['TPC01', 'CUSTOM-0005']))).toBe(false)
   })
 })

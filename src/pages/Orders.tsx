@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge, Button, Card, Input, Select } from '../components/ui'
 import { fetchAll } from '../lib/catalog'
+import { isCustom } from '../lib/easyecom'
 import { norm } from '../lib/match'
 import { STAGE_LABEL, STAGE_TONE, age, isLate, rupees, type Stage } from '../lib/stages'
 import { supabase } from '../lib/supabase'
@@ -27,10 +28,12 @@ export interface OrderRow {
   tracking_no: string | null
   missing: string[]
   salesperson_id: string | null
-  order_lines: { product_name: string | null; qty: number }[]
+  order_lines: { product_name: string | null; qty: number; sku?: string }[]
 }
 
-export const ORDER_LIST_COLS = 'id, order_no, order_date, received_at, stage, channel, customer_name, billing_city, delivery_city, estimate_value, invoice_value, invoice_no, po_number, po_generated, courier, tracking_no, missing, salesperson_id, order_lines(product_name, qty)'
+/** Has a custom product (CUSTOM-… code, not kept in Easy Ecom). Searching "custom" finds these. */
+const isCustomOrder = (r: { order_lines: { sku?: string }[] }) => r.order_lines.some((l) => isCustom(l.sku ?? ''))
+export const ORDER_LIST_COLS = 'id, order_no, order_date, received_at, stage, channel, customer_name, billing_city, delivery_city, estimate_value, invoice_value, invoice_no, po_number, po_generated, courier, tracking_no, missing, salesperson_id, order_lines(product_name, qty, sku)'
 
 export function StageBadge({ stage }: { stage: Stage }) {
   return <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${STAGE_TONE[stage]}`}>{STAGE_LABEL[stage]}</span>
@@ -77,7 +80,8 @@ export default function Orders({ embedded = false }: { embedded?: boolean }) {
       if (to && r.order_date > to) return false
       if (lateOnly && !isLate(r.stage, r.received_at)) return false
       if (missingOnly && !r.missing.length) return false
-      if (qn && !norm(`${r.order_no} ${r.customer_name} ${r.po_number ?? ''} ${r.invoice_no ?? ''} ${r.tracking_no ?? ''}`).includes(qn)) return false
+      // "custom" on its own means orders with a custom product (not every "Walk-in Customer").
+      if (qn === 'custom') { if (!isCustomOrder(r)) return false } else if (qn && !norm(`${r.order_no} ${r.customer_name} ${r.po_number ?? ''} ${r.invoice_no ?? ''} ${r.tracking_no ?? ''}`).includes(qn)) return false
       return true
     })
   }, [rows, q, stage, channel, person, from, to, lateOnly, missingOnly])
@@ -137,6 +141,7 @@ export default function Orders({ embedded = false }: { embedded?: boolean }) {
                       <span className={`text-xs font-semibold ${late ? 'text-red-700' : 'text-stone-500'}`}>{late ? 'LATE · ' : ''}{age(r.received_at)}</span>
                       {r.missing.length > 0 && <Badge tone="amber">Missing: {r.missing.length}</Badge>}
                       {r.invoice_no && <Badge>{r.invoice_no}</Badge>}
+                      {isCustomOrder(r) && <Badge>Custom</Badge>}
                     </div>
                   </Link>
                 </li>
@@ -157,7 +162,7 @@ export default function Orders({ embedded = false }: { embedded?: boolean }) {
                       <td className="px-3 py-2">{r.po_number && !r.po_generated ? r.po_number : <span className="text-stone-400">—</span>}</td>
                       <td className="whitespace-nowrap px-3 py-2">{new Date(r.order_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</td>
                       <td className="px-3 py-2">{r.channel}</td>
-                      <td className="px-3 py-2 font-semibold">{r.customer_name}{r.missing.length > 0 && <span className="ml-1"><Badge tone="amber">Missing {r.missing.length}</Badge></span>}</td>
+                      <td className="px-3 py-2 font-semibold">{r.customer_name}{r.missing.length > 0 && <span className="ml-1"><Badge tone="amber">Missing {r.missing.length}</Badge></span>}{isCustomOrder(r) && <span className="ml-1"><Badge>Custom</Badge></span>}</td>
                       <td className="px-3 py-2">{r.delivery_city ?? r.billing_city ?? '—'}</td>
                       <td className="max-w-64 px-3 py-2 text-stone-600">{itemsShort(r.order_lines)}</td>
                       <td className="whitespace-nowrap px-3 py-2">{rupees(r.invoice_value ?? r.estimate_value)}{r.invoice_value == null && <span className="text-xs text-stone-400"> est.</span>}</td>

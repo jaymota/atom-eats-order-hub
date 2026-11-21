@@ -3,7 +3,7 @@
 // (only when nothing is held back), 4 only the orders that are ready. Below: the details new products
 // need (cost, size, and for a combo what's inside).
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { comboRows, productGaps, productRows, toCsv, type EeOrder, type NewProduct } from '../lib/easyecom'
+import { comboRows, isCustom, productGaps, productRows, toCsv, type EeOrder, type NewProduct } from '../lib/easyecom'
 import { supabase } from '../lib/supabase'
 import { ProductPicker } from '../pages/Checks'
 import { Badge, Button, Card, ErrorBox, Input, OkBox } from './ui'
@@ -37,7 +37,7 @@ export default function EeSetup({ orders, eeSkus, day, save, onChange, ready, to
   const [busy, setBusy] = useState(false)
 
   const waiting = useMemo(() => orders.filter((o) => !o.ee_uploaded_at), [orders])
-  const skus = useMemo(() => [...new Set(waiting.flatMap((o) => o.order_lines.map((l) => l.sku)).filter((s) => !eeSkus.has(s)))].sort(), [waiting, eeSkus])
+  const skus = useMemo(() => [...new Set(waiting.flatMap((o) => o.order_lines.map((l) => l.sku)).filter((s) => !eeSkus.has(s) && !isCustom(s)))].sort(), [waiting, eeSkus])
 
   const load = useCallback(async () => {
     if (!skus.length) { setRows([]); return }

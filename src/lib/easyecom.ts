@@ -46,10 +46,16 @@ const price = (n: number | null | undefined) => (n == null ? '' : Number(n).toFi
 // ---------- What would stop an order going in the evening upload ----------
 // Orders go to Easy Ecom as Shipped retail orders (Importing Wizard): stock comes off at once, no customer
 // code is needed (the name, address and GSTIN go in the file), and only orders that have left count.
+/** Custom products (a CUSTOM-… code) are never sent to Easy Ecom: no stock is kept for them there (Jay, 21 Nov). */
+export const isCustom = (sku: string) => sku.startsWith('CUSTOM-')
+/** The lines that go to Easy Ecom. An order with none of them (custom items only) has nothing to upload. */
+export const eeLines = (o: { order_lines: EeLine[] }) => o.order_lines.filter((l) => !isCustom(l.sku))
+export const customOnly = (o: { order_lines: EeLine[] }) => o.order_lines.length > 0 && !eeLines(o).length
+
 export function problems(o: EeOrder, eeSkus: Set<string>): string[] {
   const p: string[] = []
   if (!['dispatched', 'delivered'].includes(o.stage)) p.push('Not dispatched yet')
-  const bad = o.order_lines.filter((l) => !eeSkus.has(l.sku)).map((l) => l.sku)
+  const bad = eeLines(o).filter((l) => !eeSkus.has(l.sku)).map((l) => l.sku)
   if (bad.length) p.push(`Not in Easy Ecom: ${bad.join(', ')}`)
   if (!o.invoice_no && o.channel !== 'FOC') p.push('No invoice') // FOC samples have no invoice
   if (!shipTo(o).pin) p.push('No PIN')
@@ -100,7 +106,7 @@ export function offlineRows(orders: EeOrder[]): unknown[][] {
     const pay = offlinePayment(o.payment_type)
     // One row per product line: Packet Number is the quantity (Easy Ecom support, 4 Nov) and Total Price
     // the line's value. Shipping and packaging charges stay in the Hub and Tally: never sent to Easy Ecom.
-    for (const l of o.order_lines) {
+    for (const l of eeLines(o)) {
       const total = price((l.rate ?? 0) * l.qty)
       rows.push(['Offline', `\`${o.order_no}-${l.line_no}`, o.order_no, total, '', '', '', l.qty, o.order_date, l.sku, 'N', o.courier ?? '',
         s.name, phone10(s.phone), o.email ?? '', s.address ?? '', '', s.city ?? '', s.state ?? '', 'India', s.pin ?? '', '',
@@ -217,7 +223,7 @@ export function masterRows(orders: EeOrder[], people: Map<string, string>): Reco
 /** Easy Ecom takes under 2,000 rows per upload (one row per product line). Splits the orders into files of
  *  at most `max` rows, each order whole (biggest first, so the parts stay few). Rarely more than one file now. */
 export const MAX_ROWS = 1900
-export const rowsOf = (o: EeOrder) => o.order_lines.length
+export const rowsOf = (o: EeOrder) => eeLines(o).length
 export function batches(orders: EeOrder[], max = MAX_ROWS): EeOrder[][] {
   const parts: { rows: number; orders: EeOrder[] }[] = []
   for (const o of [...orders].sort((a, b) => rowsOf(b) - rowsOf(a))) {

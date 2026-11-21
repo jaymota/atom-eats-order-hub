@@ -6,7 +6,7 @@ import EeSetup from '../components/EeSetup'
 import { Badge, Button, Card, ErrorBox, Input, OkBox, Select } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { fetchAll } from '../lib/catalog'
-import { MAX_ROWS, batches, inSalesReport, masterRows, offlineRows, problems, toCsv, rowsOf, type EeOrder } from '../lib/easyecom'
+import { MAX_ROWS, batches, customOnly, isCustom, inSalesReport, masterRows, offlineRows, problems, toCsv, rowsOf, type EeOrder } from '../lib/easyecom'
 import { rupees, todayIST } from '../lib/stages'
 import { supabase } from '../lib/supabase'
 import { StageBadge } from './Orders'
@@ -58,7 +58,7 @@ export default function Downloads() {
   useEffect(() => { load() }, [load])
 
   const list = useMemo(() => (orders ?? []).filter((o) => {
-    if (show === 'waiting' && o.ee_uploaded_at) return false
+    if (show === 'waiting' && (o.ee_uploaded_at || customOnly(o))) return false // custom-only orders have nothing for Easy Ecom
     if (show === 'done' && !o.ee_uploaded_at) return false
     if (!['dispatched', 'delivered'].includes(o.stage)) return false
     const d = o.dispatch_date ?? o.invoice_date ?? o.order_date
@@ -210,7 +210,8 @@ export default function Downloads() {
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5 text-xs text-stone-500">
                       {o.order_no} · {o.invoice_no} · {o.dispatch_date ?? 'not sent'} <StageBadge stage={o.stage as never} />
-                      {o.ee_uploaded_at ? <Badge tone="green">In Easy Ecom</Badge> : o.ee_file_at && <Badge tone="amber">In a file</Badge>}
+                      {o.ee_uploaded_at ? <Badge tone="green">In Easy Ecom</Badge> : customOnly(o) ? <Badge>Not for Easy Ecom</Badge> : o.ee_file_at && <Badge tone="amber">In a file</Badge>}
+                      {!customOnly(o) && o.order_lines.some((l) => isCustom(l.sku)) && <Badge>Custom left out</Badge>}
                     </div>
                     {p.map((x) => <div key={x} className="text-sm text-red-700">⚠ {x}{x.startsWith('Not in') && <> · <Link to="/products" className="underline">Products</Link></>}</div>)}
                   </div>

@@ -19,6 +19,7 @@ import OnlineOrders from './pages/OnlineOrders'
 import OrderPage from './pages/OrderPage'
 import Orders from './pages/Orders'
 import Products from './pages/Products'
+import Returns from './pages/Returns'
 import Team from './pages/Team'
 import { DispatchPage, InvoicePage, PlanPage } from './pages/Todo'
 
@@ -50,6 +51,7 @@ function Gate() {
           <Route path="invoice" element={<Only path="/invoice"><InvoicePage /></Only>} />
           <Route path="dispatch" element={<Only path="/dispatch"><DispatchPage /></Only>} />
           <Route path="online" element={<Only path="/online"><OnlineOrders /></Only>} />
+          <Route path="returns" element={<Only path="/returns"><Returns /></Only>} />
           <Route path="invoices" element={<Only path="/invoices"><Invoices /></Only>} />
           <Route path="downloads" element={<Only path="/downloads"><Downloads /></Only>} />
           <Route path="needs" element={<Only path="/needs"><Needs /></Only>} />

@@ -16,6 +16,7 @@ const LINKS: L[] = [
   { to: '/dispatch', label: 'Dispatch', count: 'dispatch' },
   { to: '/orders', label: 'Orders', end: true },
   { to: '/online', label: 'Online orders' },
+  { to: '/returns', label: 'Returns' },
   { to: '/invoices', label: 'All invoices' },
   { to: '/downloads', label: 'Easy Ecom Sync' },
   { to: '/needs', label: 'Stock needs' },

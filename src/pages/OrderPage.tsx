@@ -11,6 +11,7 @@ import { age, can, isLate, notify, rupees, todayIST, attachFile, removeFile, typ
 import { supabase } from '../lib/supabase'
 import { todoChanged } from '../lib/todo'
 import { isBulkPack } from '../lib/match'
+import { OUTCOMES, REASONS, units as returnUnits, value as returnValue, type ReturnLine } from '../lib/returns'
 import { StageBadge } from './Orders'
 import { DispatchFields, InvoiceFields, blankDisp, blankInv, dispReady, invReady, saveDispatches, saveInvoices, saveTracking, savedDisp } from './Todo'
 
@@ -47,6 +48,7 @@ export default function OrderPage() {
   const [people, setPeople] = useState<Map<string, string>>(new Map())
   const [note, setNote] = useState('')
   const [editNote, setEditNote] = useState<{ id: string; body: string } | null>(null)
+  const [returns, setReturns] = useState<{ id: string; return_no: string; received_on: string; reason: string; return_lines: ReturnLine[] }[]>([])
   const [edit, setEdit] = useState<Draft | null>(null)
   const [showMsg, setShowMsg] = useState(false)
   const [savedMsg, setSavedMsg] = useState(loc.state?.saved ? `Order ${loc.state.saved} saved.` : '')
@@ -74,6 +76,8 @@ export default function OrderPage() {
     setEvents((ev.data ?? []) as Ev[])
     setNotes((ns.data ?? []) as unknown as Note[])
     setPeople(new Map((pp.data ?? []).map((p) => [p.id, p.name])))
+    const { data: rs } = await supabase.from('returns').select('id, return_no, received_on, reason, return_lines(sku, product_name, qty, rate, outcome)').eq('order_id', id).order('received_on')
+    setReturns((rs ?? []) as typeof returns)
   }, [id])
   useEffect(() => { load() }, [load])
   // Opened with "Complete" from To confirm: go straight to filling in the sales order.
@@ -180,6 +184,25 @@ export default function OrderPage() {
             {o.delivered_at && field('Delivered', istDateTime(o.delivered_at))}
           </dl>
           <InvoiceFix o={o} role={me?.role} onDone={(m) => { setSavedMsg(m); setError(''); load() }} onError={setError} />
+        </Card>
+      )}
+
+      {(returns.length > 0 || (can.dispatch(me?.role) && ['dispatched', 'delivered'].includes(o.stage))) && (
+        <Card>
+          <div className="mb-2 flex items-center justify-between">
+            <h3 className="font-semibold text-ae-blue">Returns</h3>
+            {can.dispatch(me?.role) && <Button tone="plain" className="min-h-9 px-3 text-sm" onClick={() => navigate('/returns', { state: { orderId: o.id } })}>+ Return</Button>}
+          </div>
+          {returns.length ? (
+            <ul className="space-y-1 text-sm">
+              {returns.map((r) => (
+                <li key={r.id}>
+                  <b>{r.return_no}</b> · {new Date(r.received_on).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} · {REASONS[r.reason] ?? r.reason} · {returnUnits(r)} units · {rupees(returnValue(r))}
+                  <div className="text-xs text-stone-500">{r.return_lines.map((l) => `${l.qty}× ${l.sku} (${OUTCOMES[l.outcome] ?? l.outcome})`).join(', ')}</div>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-sm text-stone-500">None</p>}
         </Card>
       )}
 

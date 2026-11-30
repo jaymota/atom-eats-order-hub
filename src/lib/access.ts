@@ -14,6 +14,7 @@ export const PAGE_ROLES: Record<string, string[]> = {
   '/dispatch': [...TEAM, 'accounts'],
   '/orders': TEAM,
   '/online': TEAM,
+  '/returns': TEAM,
   '/invoices': ACC,
   '/downloads': TEAM,
   '/needs': TEAM,

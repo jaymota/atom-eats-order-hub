@@ -34,7 +34,7 @@ export default function Layout() {
   const [more, setMore] = useState(false)
   const links = LINKS.filter((l) => mayOpen(l.to, me?.role))
   // A short menu (accounts): its own pages first; the rest, or the page you're on, appear after More.
-  const short = me ? SHORT_MENU[me.role] : undefined
+  const short = me ? SHORT_MENU[me.username] : undefined
   const shown = short && !more ? links.filter((l) => short.includes(l.to) || l.to === pathname) : links
   return (
     <div className="min-h-screen bg-ae-cream">

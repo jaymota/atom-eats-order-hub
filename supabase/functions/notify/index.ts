@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
 
   let q = db.from('people').select('email, role, username, copy_on_handoffs').eq('active', true)
   // The shared logins keep their emails whatever their role (e.g. "accounts" is an admin now).
-  q = k.to ? q.or(`role.eq.${k.to},username.eq.${k.to === 'ops' ? 'operations' : k.to},copy_on_handoffs.eq.true`) : q.eq('copy_on_handoffs', true)
+  q = k.to ? q.or(`role.eq.${k.to},username.eq.${k.to === 'ops' ? 'tejashree' : k.to},copy_on_handoffs.eq.true`) : q.eq('copy_on_handoffs', true)
   const { data: people } = await q
   const to = (people ?? []).map((p) => p.email as string).filter(Boolean)
 

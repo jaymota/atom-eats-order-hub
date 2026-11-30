@@ -13,7 +13,7 @@ export const ROLE_NAMES: Record<Role, string> = {
 export const ROLE_HELP: Record<Role, string> = {
   super_admin: 'Everything, including managing admins and settings.',
   admin: 'Everything except managing other admins.',
-  manager: 'Does everything except the team, PINs and merging customers. Short menu: invoices first, the rest under More.',
+  manager: 'Sees and does all order work. Not the team, PINs or merging customers.',
   accounts: 'Records invoices.',
   ops: 'Plans dispatch, marks orders dispatched, adds tracking. Can also enter orders.',
   sales: 'Enters orders and sees only their own. Can’t move orders between stages.',

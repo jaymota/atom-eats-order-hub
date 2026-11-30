@@ -28,10 +28,12 @@ export const PAGE_ROLES: Record<string, string[]> = {
 
 export const mayOpen = (path: string, role?: string) => (PAGE_ROLES[path] ?? TEAM).includes(role ?? '')
 
-/** Where each login lands. */
-export const homeFor = (role?: string) => (role === 'sales' || role === 'marketing' ? '/orders/new' : role === 'accounts' || role === 'manager' ? '/invoice' : '/')
-
-/** Menu items always shown to the manager login (accounts); the rest sit under More. */
+/** A short menu for one login (by username); the rest of its pages sit under More. Other managers
+ *  (Tejashree, Zeeshan) see the full menu. */
 export const SHORT_MENU: Record<string, string[]> = {
-  manager: ['/invoice', '/dispatch', '/orders', '/invoices', '/customers', '/my-pin'],
+  accounts: ['/invoice', '/dispatch', '/orders', '/invoices', '/customers', '/my-pin'],
 }
+
+/** Where each login lands. */
+export const homeFor = (role?: string, username?: string) =>
+  role === 'sales' || role === 'marketing' ? '/orders/new' : role === 'accounts' || (username && SHORT_MENU[username]) ? '/invoice' : '/'

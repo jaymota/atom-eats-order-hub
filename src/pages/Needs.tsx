@@ -5,6 +5,8 @@ import { Badge, Card, Input } from '../components/ui'
 import { fetchAll } from '../lib/catalog'
 import { OPEN_STAGES, needs, shopifyNeedOrders, type ComboPart, type Need, type NeedOrder, type ShopifyNeedRow } from '../lib/needs'
 import { todayIST } from '../lib/stages'
+import { supabase } from '../lib/supabase'
+import { Link } from 'react-router-dom'
 
 interface Prod { sku: string; name: string; size: string | null }
 type Src = 'all' | 'offline' | 'online'
@@ -16,6 +18,7 @@ export default function Needs() {
   const [prods, setProds] = useState<Map<string, Prod>>(new Map())
   const [find, setFind] = useState('')
   const [error, setError] = useState('')
+  const [unentered, setUnentered] = useState(0) // POs still in To confirm: not orders yet, so not counted
 
   useEffect(() => {
     const today = todayIST()
@@ -26,7 +29,9 @@ export default function Needs() {
       fetchAll<ShopifyNeedRow>('shopify_orders', 'cancelled, order_date, sent_on, lines', (q) => q.gte('order_date', since)),
       fetchAll<ComboPart>('combo_items', 'combo_sku, component_sku, qty'),
       fetchAll<Prod>('products', 'sku, name, size'),
-    ]).then(([o, s, c, p]) => {
+      supabase.from('inbox_emails').select('id', { count: 'exact', head: true }).eq('status', 'new').in('kind', ['po', 'revised']),
+    ]).then(([o, s, c, p, m]) => {
+      setUnentered(m.count ?? 0)
       setProds(new Map(p.map((x) => [x.sku, x])))
       setData({ offline: o, online: shopifyNeedOrders(s), combo: c })
     }).catch((e) => setError(e.message))
@@ -55,6 +60,7 @@ export default function Needs() {
         </div>
         <span className="text-xs text-stone-500">Single packs</span>
       </div>
+      {unentered > 0 && src !== 'online' && <Link to="/inbox" className="block rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900 underline">+ {unentered} PO{unentered === 1 ? '' : 's'} in To confirm, not counted</Link>}
       {error && <Card><p className="text-red-700">{error}</p></Card>}
       {!rows ? <p className="text-sm text-stone-500">Loading…</p> : !list.length ? <Card><p className="text-stone-600">Nothing here.</p></Card> : (
         <Card className="overflow-x-auto p-0 sm:p-0">

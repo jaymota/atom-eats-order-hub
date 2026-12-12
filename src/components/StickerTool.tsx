@@ -139,6 +139,10 @@ export default function StickerTool({ orderId, onClose, onSaved }: { orderId: st
           <Input aria-label="Boxes" inputMode="numeric" className="min-h-9 w-16 text-sm" value={n} onChange={(e) => { const v = e.target.value.replace(/\D/g, ''); setN(v); if (Number(v) > 0) resplit(Number(v)) }} />
           <span className="font-semibold text-stone-700">Weight per box (kg)</span>
           <Input aria-label="Weight per box" inputMode="decimal" className="min-h-9 w-20 text-sm" value={weight} onChange={(e) => { const v = e.target.value.replace(/[^\d.]/g, ''); setWeight(v); setBoxes(boxes.map((b) => ({ ...b, weight_kg: v }))) }} />
+          <span className="ml-auto flex gap-3">
+            <button type="button" className="font-semibold text-ae-blue underline" onClick={() => setBoxes(boxes.map((b) => ({ ...b, lines: [] })))}>Clear all</button>
+            <button type="button" className="font-semibold text-ae-blue underline" onClick={() => resplit(boxes.length)}>Auto-fill</button>
+          </span>
         </div>
         <div className="overflow-x-auto">
           <table className="text-sm">

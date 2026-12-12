@@ -40,13 +40,15 @@ describe('boxes', () => {
 })
 
 describe('sticker pages', () => {
-  it('one page per box with PO, box x/y, pieces and both addresses', () => {
+  it('two boxes to a page, with PO, box x/y, pieces, both addresses and call signs', () => {
     const html = stickerPages({ order_no: 'ORD-1', po_number: '354602', invoice_no: 'AT/1' }, [{ weight_kg: '7', lines: [{ sku: 'A', qty: 20 }] }, { weight_kg: '5', lines: [{ sku: 'B', qty: 5 }] }],
       { name: 'Zomato <Hyperpure>', address: 'Shed 2\nNew Delhi 110070', contacts: 'Soham - 790' }, new Map([['A', 'Hot Honey Potato Chips (60 g)']]), 'logo.png')
-    expect(html.match(/class="page"/g)).toHaveLength(2)
+    expect(html.match(/class="page"/g)).toHaveLength(1)
+    expect(html.match(/class="half/g)).toHaveLength(2)
+    expect(html).toContain('<div>☎ Soham - 790</div>')
     expect(html).toContain('BOX 2/2')
     expect(html).toContain('Qty: 20 PCS &nbsp;|&nbsp; Total Weight: 7 kg')
-    expect(html).toContain('Hot Honey Potato Chips (60 g) (20 Pcs)')
+    expect(html).toContain('<b>Hot Honey Potato Chips (60 g) (20 Pcs)</b>')
     expect(html).toContain('Zomato &lt;Hyperpure&gt;')
     expect(html).toContain('ATOM FOODS LLP - MUMBAI')
   })

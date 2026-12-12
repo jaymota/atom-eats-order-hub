@@ -94,7 +94,10 @@ export function differences(order: StickerLine[], boxes: Box[]): { sku: string; 
 export function shortName(name: string | null | undefined, sku: string) {
   if (!name) return sku
   const [base, size] = name.split(' · ')
-  return `${base.replace(/\s*-\s*Pack of 1$/i, '').trim()}${size ? ` (${size.trim()})` : ''}`
+  // A variety pack holds 5 packets: the product list gives one packet's size (30 g), the box holds 150 g packs.
+  const each = size && /variety pack/i.test(base) ? size.trim().match(/^(\d+(?:\.\d+)?)\s*g$/i) : null
+  const shown = each ? `${Number(each[1]) * 5} g – 5 × ${each[1]} g` : size?.trim()
+  return `${base.replace(/\s*-\s*Pack of 1$/i, '').trim()}${shown ? ` (${shown})` : ''}`
 }
 
 const esc = (s: string | number | null | undefined) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)

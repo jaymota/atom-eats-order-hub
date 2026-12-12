@@ -55,4 +55,9 @@ describe('sticker pages', () => {
   })
   it('full store names', () => expect(fullName('ZHPL - ES Delhi Vasant Kunj ES290')).toBe('Zomato Hyperpure Private Limited ES Delhi Vasant Kunj ES290'))
   it('short names', () => expect(shortName('Hot Honey Potato Chips - Pack of 1 · 60 g', 'X')).toBe('Hot Honey Potato Chips (60 g)'))
+  it('variety packs show the whole pack (5 × 30 g = 150 g), not one packet', () => {
+    expect(shortName('Spicy Pretzels Variety Pack - Pack of 1 · 30 g', 'X')).toBe('Spicy Pretzels Variety Pack (150 g – 5 × 30 g)')
+    expect(shortName('Choco Pretzel Variety Pack - Pack of 3 · 30 g', 'X')).toBe('Choco Pretzel Variety Pack - Pack of 3 (150 g – 5 × 30 g)')
+    expect(shortName('Hot Honey Potato Chips · 60 g', 'X')).toBe('Hot Honey Potato Chips (60 g)')
+  })
 })

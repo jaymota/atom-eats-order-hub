@@ -7,15 +7,18 @@ import { COURIERS, age, attachFile, can, isLate, notify, rupees, todayIST, type 
 import { supabase } from '../lib/supabase'
 import { todoChanged } from '../lib/todo'
 import Orders, { itemsShort } from './Orders'
+import StickerTool from '../components/StickerTool'
+import { placeLabel } from '../lib/stickers'
 
 interface Row {
   id: string; order_no: string; received_at: string; stage: Stage; channel: string; customer_name: string
-  gstin: string | null; delivery_city: string | null; billing_city: string | null; estimate_value: number; missing: string[]
+  gstin: string | null; delivery_name: string | null; same_as_billing: boolean; delivery_city: string | null; billing_city: string | null; estimate_value: number; missing: string[]
+  po_generated: boolean
   po_number: string | null; po_expiry: string | null; po_revised: boolean; courier_pref: string | null; planned_by: string | null; invoice_no: string | null; invoice_value: number | null
   shipping_charge: number; packaging_charge: number; courier: string | null; tracking_no: string | null; boxes: number | null; dispatch_note: string | null; dispatch_date: string | null
   order_lines: { product_name: string | null; qty: number; tally_name: string | null; rate: number | null; sku: string }[]
 }
-const COLS = 'id, order_no, received_at, stage, channel, customer_name, gstin, delivery_city, billing_city, estimate_value, missing, po_number, po_expiry, po_revised, courier_pref, planned_by, invoice_no, invoice_value, shipping_charge, packaging_charge, courier, tracking_no, boxes, dispatch_note, dispatch_date, order_lines(product_name, qty, tally_name, rate, sku, line_no)'
+const COLS = 'id, order_no, received_at, stage, channel, customer_name, gstin, delivery_name, same_as_billing, delivery_city, billing_city, estimate_value, missing, po_number, po_generated, po_expiry, po_revised, courier_pref, planned_by, invoice_no, invoice_value, shipping_charge, packaging_charge, courier, tracking_no, boxes, dispatch_note, dispatch_date, order_lines(product_name, qty, tally_name, rate, sku, line_no)'
 
 function useStageRows(stage: Stage | 'no_tracking') {
   const [rows, setRows] = useState<Row[] | null>(null)
@@ -40,7 +43,10 @@ function Head({ o }: { o: Row }) {
         <span className="font-semibold">{rupees(o.invoice_value ?? o.estimate_value)}</span>
       </div>
       <div className="text-xs text-stone-500">
-        {o.order_no} · {o.channel} · {o.delivery_city ?? o.billing_city ?? ''} · <span className={late ? 'font-semibold text-red-700' : ''}>{late ? 'LATE ' : ''}{age(o.received_at)}</span>
+        {o.order_no} · {o.channel} · <span className={late ? 'font-semibold text-red-700' : ''}>{late ? 'LATE ' : ''}{age(o.received_at)}</span>
+      </div>
+      <div className="text-sm font-semibold text-ae-blue">
+        {o.po_number && !o.po_generated && <>PO {o.po_number} · </>}{placeLabel(o)}
       </div>
       {(o.po_revised || o.po_expiry) && (
         <div className="mt-1 flex flex-wrap gap-1.5">
@@ -260,8 +266,8 @@ export async function saveTracking(id: string, v: Disp, dispatch_date?: string) 
   if (v.file) await attachFile(id, await slip(v.file), 'tracking')
 }
 
-export const blankDisp = (o: { courier_pref: string | null }): Disp =>
-  ({ on: false, courier: COURIERS.find((c) => c.toLowerCase() === (o.courier_pref ?? '').toLowerCase()) ?? 'DTDC', tracking_no: '', boxes: '', dispatch_note: '' })
+export const blankDisp = (o: { courier_pref: string | null; boxes?: number | null }): Disp =>
+  ({ on: false, courier: COURIERS.find((c) => c.toLowerCase() === (o.courier_pref ?? '').toLowerCase()) ?? 'DTDC', tracking_no: '', boxes: o.boxes ? String(o.boxes) : '', dispatch_note: '' })
 
 /** The dispatch details already saved, ready to edit. */
 export const savedDisp = (o: { shipping_charge: number; courier: string | null; tracking_no: string | null; boxes: number | null; dispatch_note: string | null }): Disp =>
@@ -279,6 +285,7 @@ export function DispatchPage() {
   const [msg, setMsg] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [sticker, setSticker] = useState<string | null>(null) // order whose box stickers are open
   const allowed = can.dispatch(me?.role)
   useEffect(() => { if (rows) setVals((old) => Object.fromEntries(rows.map((o) => [o.id, old[o.id] ?? blankDisp(o)]))) }, [rows])
   useEffect(() => { if (later.rows) setTrack((old) => Object.fromEntries(later.rows!.map((o) => [o.id, old[o.id] ?? savedDisp(o)]))) }, [later.rows])
@@ -346,7 +353,9 @@ export function DispatchPage() {
                       </div>
                     </div>
                     {allowed && v?.on && <DispatchFields v={v} set={(nv) => setVals({ ...vals, [o.id]: nv })} />}
+                    {allowed && o.channel !== 'FOC' && sticker !== o.id && <Button tone="plain" className="min-h-9 px-3 text-sm" onClick={() => setSticker(o.id)}>📦 Box stickers{o.boxes ? ` (${o.boxes})` : ''}</Button>}
                   </Card>
+                  {sticker === o.id && <div className="mt-2"><StickerTool orderId={o.id} onClose={() => setSticker(null)} onSaved={(n) => { if (vals[o.id]) setVals({ ...vals, [o.id]: { ...vals[o.id], boxes: String(n) } }); load() }} /></div>}
                 </li>
               )
             })}

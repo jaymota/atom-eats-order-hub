@@ -10,6 +10,7 @@ import { MAX_ROWS, batches, customOnly, isCustom, inSalesReport, masterRows, off
 import { rupees, todayIST } from '../lib/stages'
 import { supabase } from '../lib/supabase'
 import { StageBadge } from './Orders'
+import { placeLabel } from '../lib/stickers'
 
 const COLS = `id, order_no, order_date, channel, stage, salesperson_id, customer_id, customer_name, contact_name, phone, email, gstin, fssai,
   billing_address, billing_city, billing_state, billing_pin, same_as_billing, delivery_name, delivery_address, delivery_city, delivery_state, delivery_pin,
@@ -210,6 +211,9 @@ export default function Downloads() {
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5 text-xs text-stone-500">
                       {o.order_no} · {o.invoice_no} · {o.dispatch_date ?? 'not sent'} <StageBadge stage={o.stage as never} />
+                    </div>
+                    <div className="text-sm font-semibold text-ae-blue">
+                      {o.po_number && <>PO {o.po_number} · </>}{placeLabel(o)}
                       {o.ee_uploaded_at ? <Badge tone="green">In Easy Ecom</Badge> : customOnly(o) ? <Badge>Not for Easy Ecom</Badge> : o.ee_file_at && <Badge tone="amber">In a file</Badge>}
                       {!customOnly(o) && o.order_lines.some((l) => isCustom(l.sku)) && <Badge>Custom left out</Badge>}
                     </div>

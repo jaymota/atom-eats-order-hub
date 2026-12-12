@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { Badge, Button, Card, Input, Select } from '../components/ui'
 import { fetchAll } from '../lib/catalog'
 import { isCustom } from '../lib/easyecom'
+import { placeLabel } from '../lib/stickers'
 import { norm } from '../lib/match'
 import { STAGE_LABEL, STAGE_TONE, age, isLate, rupees, type Stage } from '../lib/stages'
 import { supabase } from '../lib/supabase'
@@ -19,6 +20,8 @@ export interface OrderRow {
   customer_name: string
   billing_city: string | null
   delivery_city: string | null
+  delivery_name?: string | null
+  same_as_billing?: boolean
   estimate_value: number
   invoice_value: number | null
   invoice_no: string | null
@@ -33,7 +36,7 @@ export interface OrderRow {
 
 /** Has a custom product (CUSTOM-… code, not kept in Easy Ecom). Searching "custom" finds these. */
 const isCustomOrder = (r: { order_lines: { sku?: string }[] }) => r.order_lines.some((l) => isCustom(l.sku ?? ''))
-export const ORDER_LIST_COLS = 'id, order_no, order_date, received_at, stage, channel, customer_name, billing_city, delivery_city, estimate_value, invoice_value, invoice_no, po_number, po_generated, courier, tracking_no, missing, salesperson_id, order_lines(product_name, qty, sku)'
+export const ORDER_LIST_COLS = 'id, order_no, order_date, received_at, stage, channel, customer_name, billing_city, delivery_city, delivery_name, same_as_billing, estimate_value, invoice_value, invoice_no, po_number, po_generated, courier, tracking_no, missing, salesperson_id, order_lines(product_name, qty, sku)'
 
 export function StageBadge({ stage }: { stage: Stage }) {
   return <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${STAGE_TONE[stage]}`}>{STAGE_LABEL[stage]}</span>
@@ -135,7 +138,8 @@ export default function Orders({ embedded = false }: { embedded?: boolean }) {
                       <span className="font-semibold text-stone-900">{r.customer_name}</span>
                       <StageBadge stage={r.stage} />
                     </div>
-                    <div className="text-xs text-stone-500">{r.order_no}{r.po_number && !r.po_generated && <> · <b className="text-stone-700">PO {r.po_number}</b></>} · {r.channel} · {r.delivery_city ?? r.billing_city ?? ''} · {rupees(r.invoice_value ?? r.estimate_value)}</div>
+                    <div className="text-xs text-stone-500">{r.order_no} · {r.channel} · {rupees(r.invoice_value ?? r.estimate_value)}</div>
+                    <div className="text-sm font-semibold text-ae-blue">{r.po_number && !r.po_generated && <>PO {r.po_number} · </>}{placeLabel(r)}</div>
                     <div className="text-sm text-stone-700">{itemsShort(r.order_lines)}</div>
                     <div className="flex flex-wrap gap-1.5">
                       <span className={`text-xs font-semibold ${late ? 'text-red-700' : 'text-stone-500'}`}>{late ? 'LATE · ' : ''}{age(r.received_at)}</span>
@@ -151,7 +155,7 @@ export default function Orders({ embedded = false }: { embedded?: boolean }) {
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-sm">
               <thead className="bg-ae-cream/60 text-xs uppercase text-stone-500">
-                <tr>{['Order', 'PO', 'Date', 'Channel', 'Customer', 'City', 'Items', 'Value', 'Stage', 'Invoice', 'Dispatch', 'Age'].map((h) => <th key={h} className="px-3 py-2 font-semibold">{h}</th>)}</tr>
+                <tr>{['Order', 'PO', 'Date', 'Channel', 'Customer', 'Deliver to', 'Items', 'Value', 'Stage', 'Invoice', 'Dispatch', 'Age'].map((h) => <th key={h} className="px-3 py-2 font-semibold">{h}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
                 {list.map((r) => {
@@ -163,7 +167,7 @@ export default function Orders({ embedded = false }: { embedded?: boolean }) {
                       <td className="whitespace-nowrap px-3 py-2">{new Date(r.order_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</td>
                       <td className="px-3 py-2">{r.channel}</td>
                       <td className="px-3 py-2 font-semibold">{r.customer_name}{r.missing.length > 0 && <span className="ml-1"><Badge tone="amber">Missing {r.missing.length}</Badge></span>}{isCustomOrder(r) && <span className="ml-1"><Badge>Custom</Badge></span>}</td>
-                      <td className="px-3 py-2">{r.delivery_city ?? r.billing_city ?? '—'}</td>
+                      <td className="px-3 py-2 font-semibold text-ae-blue">{placeLabel(r) || '—'}</td>
                       <td className="max-w-64 px-3 py-2 text-stone-600">{itemsShort(r.order_lines)}</td>
                       <td className="whitespace-nowrap px-3 py-2">{rupees(r.invoice_value ?? r.estimate_value)}{r.invoice_value == null && <span className="text-xs text-stone-400"> est.</span>}</td>
                       <td className="px-3 py-2"><StageBadge stage={r.stage} /></td>

@@ -44,7 +44,8 @@ export default function StickerTool({ orderId, onClose, onSaved }: { orderId: st
       setO(ord); setStores((b.data ?? []) as Store[])
       const saved = c.data as { boxes: Box[]; to_name: string | null; to_address: string | null; to_contacts: string | null; checked: boolean } | null
       if (saved) {
-        const t = { name: saved.to_name ?? '', address: saved.to_address ?? '', contacts: saved.to_contacts ?? '' }
+        // Saved without contacts (e.g. before the store was matched): take them from the store list now.
+        const t = { name: saved.to_name ?? '', address: saved.to_address ?? '', contacts: saved.to_contacts || matchStore(ord, (b.data ?? []) as Store[])?.store.contacts || '' }
         setTo(t); setFirst(t); setBoxes(saved.boxes); setN(String(saved.boxes.length)); setChecked(saved.checked)
         setWeight(saved.boxes.every((x) => x.weight_kg === saved.boxes[0]?.weight_kg) ? saved.boxes[0]?.weight_kg ?? '' : '')
         return

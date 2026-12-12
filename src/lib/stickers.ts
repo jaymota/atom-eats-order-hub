@@ -35,6 +35,10 @@ export function matchStore(d: Dest, stores: Store[]): { store: Store; sure: bool
   const target = `${d.delivery_name ?? ''} ${d.delivery_address ?? ''} ${d.delivery_city ?? ''}`
   const tWords = new Set(words(target).split(' '))
   const tCodes = codes(d.delivery_name)
+  // The PO's store name is exactly a name in the list: that store, for certain.
+  const poName = words((d.delivery_name ?? '').replace(/^\s*(ZHPL|BCPL)\s*-\s*/i, ''))
+  const same = poName ? stores.filter((s) => words(s.name) === poName) : []
+  if (same.length === 1) return { store: same[0], sure: true }
   let best: { store: Store; sure: boolean } | null = null, bestScore = 0, tie = false
   for (const s of stores) {
     const sCodes = codes(s.name)
@@ -44,7 +48,7 @@ export function matchStore(d: Dest, stores: Store[]): { store: Store; sure: bool
     for (const w of new Set(words(`${s.name} ${s.facility_id ?? ''}`).split(' '))) {
       if (COMMON.has(w) || sCodes.some((c) => c.endsWith(w))) continue
       // Place words, warehouse codes like B5 / M12, and numbers such as "Sector 65" (only from the PO's store name).
-      if ((w.length > 2 && !/^\d+$/.test(w) && tWords.has(w)) || (/^[a-z]\d+$/.test(w) && tWords.has(w)) || (/^\d{2,3}$/.test(w) && nameWords.has(w))) score += 2
+      if ((w.length > 2 && !/^\d+$/.test(w) && tWords.has(w)) || (/^[a-z]\d+$/.test(w) && tWords.has(w)) || (/^\d{1,3}$/.test(w) && nameWords.has(w))) score += 2
     }
     if (score < 2 || (sameCode && score < 5)) continue // a code alone (GS1 is in many cities) is not enough
     const sure = sameCode || !tCodes.length || !sCodes.length

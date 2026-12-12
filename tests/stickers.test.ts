@@ -40,11 +40,12 @@ describe('boxes', () => {
 })
 
 describe('sticker pages', () => {
-  it('two boxes to a page, with PO, box x/y, pieces, both addresses and call signs', () => {
+  it('one sheet per box: contents on top, addresses below, with PO, box x/y, pieces and call signs', () => {
     const html = stickerPages({ order_no: 'ORD-1', po_number: '354602', invoice_no: 'AT/1' }, [{ weight_kg: '7', lines: [{ sku: 'A', qty: 20 }] }, { weight_kg: '5', lines: [{ sku: 'B', qty: 5 }] }],
       { name: 'Zomato <Hyperpure>', address: 'Shed 2\nNew Delhi 110070', contacts: 'Soham - 790' }, new Map([['A', 'Hot Honey Potato Chips (60 g)']]), 'logo.png')
-    expect(html.match(/class="page"/g)).toHaveLength(1)
-    expect(html.match(/class="half/g)).toHaveLength(2)
+    expect(html.match(/class="page"/g)).toHaveLength(2)
+    expect(html.match(/class="half top/g)).toHaveLength(2)
+    expect(html.match(/class="half bottom/g)).toHaveLength(2)
     expect(html).toContain('<div>☎ Soham - 790</div>')
     expect(html).toContain('BOX 2/2')
     expect(html).toContain('Qty: 20 PCS &nbsp;|&nbsp; Total Weight: 7 kg')

@@ -100,49 +100,55 @@ export function shortName(name: string | null | undefined, sku: string) {
 const esc = (s: string | number | null | undefined) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 const lines = (s: string | null | undefined) => esc(s).split(/\n+/).filter(Boolean).join('<br>')
 
-/** One sticker per box, two to an A4 page (top and bottom half, with a dashed line to fold or tear along),
- *  ready to print or save as PDF. */
+/** One A4 sheet per box: what's in the box on the top half, the addresses on the bottom half, with a dashed
+ *  line between them to fold or perforate along. The bottom half repeats the PO and box number. */
 export function stickerPages(o: { order_no: string; po_number: string | null; invoice_no: string | null }, boxes: Box[],
   to: { name: string; address: string; contacts: string; facility_id?: string | null }, names: Map<string, string>, logo: string) {
   const contactLines = esc(to.contacts).split(/\n+/).map((l) => l.trim()).filter(Boolean)
   const contacts = contactLines.map((l) => `<div>☎ ${l}</div>`).join('')
-  const stickers = boxes.map((b, i) => {
+  const pages = boxes.map((b, i) => {
     const pcs = b.lines.reduce((t, l) => t + l.qty, 0)
-    return `<div class="half${b.lines.length > 6 ? ' many' : ''}">
-  <header><img src="${esc(logo)}" alt=""><div class="box">BOX ${i + 1}/${boxes.length}</div></header>
+    const box = `BOX ${i + 1}/${boxes.length}`
+    return `<section class="page">
+<div class="half top${b.lines.length > 8 ? ' many' : ''}">
+  <header><img src="${esc(logo)}" alt=""><div class="box">${box}</div></header>
   <div class="po">PO: ${esc(o.po_number ?? '—')}</div>
   <div class="meta">Invoice: ${esc(o.invoice_no ?? '—')} &nbsp;·&nbsp; ${esc(o.order_no)}</div>
   <div class="qty">Qty: ${pcs} PCS${b.weight_kg ? ` &nbsp;|&nbsp; Total Weight: ${esc(b.weight_kg)} kg` : ''}</div>
   <ol>${b.lines.map((l) => `<li><b>${esc(names.get(l.sku) ?? l.sku)} (${l.qty} Pcs)</b></li>`).join('')}</ol>
+</div>
+<div class="cut"></div>
+<div class="half bottom">
+  <div class="again">PO: ${esc(o.po_number ?? '—')} &nbsp;·&nbsp; ${box}</div>
   <h3>Delivery Address:</h3>
   <p class="to"><b>${esc(to.name)}</b>${to.facility_id ? ` (Facility ID: ${esc(to.facility_id)})` : ''}<br>${lines(to.address)}</p>
-  ${contacts ? `<div class="contacts${contactLines.length > 2 ? ' two' : ''}">${contacts}</div>` : ''}
+  ${contacts ? `<div class="contacts${contactLines.length > 5 ? ' two' : ''}">${contacts}</div>` : ''}
   <h3>Shipping From:</h3>
   <p class="from"><b>${esc(SHIP_FROM.name)}</b><br>${esc(SHIP_FROM.address)}<br>☎ ${esc(SHIP_FROM.phone)}</p>
-</div>`
+</div>
+</section>`
   })
-  const pages: string[] = []
-  for (let i = 0; i < stickers.length; i += 2) pages.push(`<section class="page">${stickers[i]}<div class="cut"></div>${stickers[i + 1] ?? '<div class="half"></div>'}</section>`)
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(o.order_no)} box stickers</title><style>
 @page { size: A4; margin: 8mm; }
 * { box-sizing: border-box; }
 body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #000; }
 .page { height: 281mm; display: flex; flex-direction: column; page-break-after: always; break-after: page; }
 .page:last-child { page-break-after: auto; break-after: auto; }
-.half { height: 140mm; overflow: hidden; padding: 3mm 4mm; }
-.cut { border-top: 1px dashed #000; height: 0; }
-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #000; padding-bottom: 2mm; }
-header img { height: 11mm; }
-.box { font-size: 22pt; font-weight: 800; }
-.po { font-size: 19pt; font-weight: 800; margin-top: 2mm; }
-.meta { font-size: 10pt; }
-.qty { font-size: 13pt; font-weight: 700; margin-top: 1mm; }
-ol { font-size: 12.5pt; margin: 1.5mm 0; padding-left: 7mm; line-height: 1.25; }
-.many ol { columns: 2; column-gap: 8mm; font-size: 11pt; }
-h3 { font-size: 11pt; margin: 1.5mm 0 0.3mm; text-decoration: underline; }
-.to { font-size: 15pt; margin: 0; line-height: 1.2; }
-.contacts { font-size: 14pt; font-weight: 700; margin-top: 1mm; line-height: 1.25; }
-.contacts.two { columns: 2; column-gap: 6mm; font-size: 12.5pt; }
-.from { font-size: 12pt; margin: 0; line-height: 1.2; }
+.half { height: 140mm; overflow: hidden; padding: 3mm 5mm; }
+.cut { border-top: 1.5px dashed #000; height: 0; }
+header { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #000; padding-bottom: 2mm; }
+header img { height: 16mm; }
+.box { font-size: 30pt; font-weight: 800; }
+.po { font-size: 26pt; font-weight: 800; margin-top: 3mm; }
+.meta { font-size: 12pt; }
+.qty { font-size: 18pt; font-weight: 700; margin-top: 2mm; }
+ol { font-size: 16pt; margin: 2mm 0; padding-left: 9mm; line-height: 1.3; }
+.many ol { columns: 2; column-gap: 8mm; font-size: 13pt; }
+.again { font-size: 13pt; font-weight: 700; margin-bottom: 2mm; }
+h3 { font-size: 14pt; margin: 3mm 0 1mm; text-decoration: underline; }
+.to { font-size: 19pt; margin: 0; line-height: 1.25; }
+.contacts { font-size: 16pt; font-weight: 700; margin-top: 2mm; line-height: 1.3; }
+.contacts.two { columns: 2; column-gap: 6mm; font-size: 14pt; }
+.from { font-size: 14pt; margin: 0; line-height: 1.25; }
 </style></head><body>${pages.join('\n')}</body></html>`
 }

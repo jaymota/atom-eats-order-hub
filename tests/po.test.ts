@@ -1,6 +1,7 @@
 // Made-up POs in the same layouts as the real ones (no real customer data in the repo).
 import { describe, expect, it } from 'vitest'
 import { blinkitPdfItems, blinkitSheet, poDate, readPo } from '../src/lib/po'
+import { customerForStore, guessCustomerNames } from '../src/lib/resolve'
 
 const FOODSTORIES = `FOODSTORIES PRIVATE LIMITED
 PURCHASE ORDER
@@ -118,5 +119,59 @@ Total Amount  1312.50`
     expect(r).toMatchObject({ format: 'blinkit', po_number: '52900000000001', po_date: '2026-10-21', delivery_date: '2026-10-23', expiry_date: '2026-11-10', revised: false, gstin: '36AAAAA2222A1ZZ' })
     expect(readPo([{ name: 'x.pdf', text: pdf.replace('PO Type  : PO', 'PO Type  : Amendment') }])!.revised).toBe(true)
     expect(readPo([{ name: 'Revised PO 5290.pdf', text: pdf }])!.revised).toBe(true)
+  })
+})
+
+describe('Blinkit PO from Blink Commerce (BCPL feeder warehouses)', () => {
+  const pdf = `Purchase Order
+BLINK COMMERCE PRIVATE LIMITED
+BCPL - Test M1 - Feeder
+Vendor  : ATOM FOODS LLP - MUMBAI  P.O. Number  : 50030000000001
+PAN  : ACAFA7039D  Date  : Sept. 17, 2026, 11:46 a.m.
+Registered  : 1 Test Road,  PO Type  : PO
+Currency  : INR
+Shipping Spoc Details  Payment Terms  : 15 Days
+Delivered  : ATOM FOODS LLP - MUMBAI
+PO expiry date  : March 21, 2027, 11:59 p.m.
+By
+PO delivery  : Dec. 18, 2026, 11:59 p.m.
+Address  : 1 Test Road,
+date
+Mumbai, Maharashtra Mumbai 400014  GST No.  : 27ACAFA7039D1ZP
+SPOC  : Some Person
+Name
+Delivered  : BLINK COMMERCE PRIVATE LIMITED  GST No.  : 27AAAAA1111A1ZB
+To  sy. no. 1/2, 3/4,
+Reference  :
+Test Village ,Bhiwandi Tahashil, ,Maharashtra-
+421302
+#  Item  HSN  Produc`
+  const rows = [['Item Code', 'Product UPC', 'Product Description', 'Grammage', 'Landing Rate', 'Quantity', 'MRP'], ['1', '745314460712', 'Test Chips(Pouch)', '40 g', '87.5', '58', '125']]
+  it('reads the buyer, their GSTIN (not ours), dates and delivery address', () => {
+    const r = readPo([{ name: 'a.pdf', text: pdf }, { name: '50030000000001_20261217_061653.xlsx', rows }])
+    expect(r).toMatchObject({ format: 'blinkit', po_number: '50030000000001', po_date: '2026-09-17', delivery_date: '2026-12-18', expiry_date: '2027-03-21', revised: false,
+      buyer: 'BCPL - Test M1 - Feeder', company: 'BLINK COMMERCE PRIVATE LIMITED', gstin: '27AAAAA1111A1ZB',
+      ship: { name: 'BCPL - Test M1 - Feeder', city: 'Bhiwandi', state: 'Maharashtra', pin: '421302' } })
+    expect(r!.items).toHaveLength(1)
+  })
+})
+
+describe('customer for a store', () => {
+  const c = (id: string, gstin: string, pin = '', active = true) => ({ id, code: id, name: id, phone: null, gstin, billing_city: null, billing_pin: pin, default_channel: null, default_margin: null, active })
+  const list = [c('a', 'G1', '1'), c('b', 'G1', '2'), c('x', 'G2'), c('old', 'G1', '', false)]
+  const p = (customer_id: string, created_at: string) => ({ customer_id, created_at })
+  it('most used, then latest; never another GSTIN or a switched-off customer', () => {
+    expect(customerForStore(list, [p('a', '1'), p('b', '2'), p('b', '3')], 'G1', '')?.c.id).toBe('b')
+    expect(customerForStore(list, [p('a', '1'), p('b', '2')], 'G1', '')?.c.id).toBe('b')
+    expect(customerForStore(list, [p('x', '1'), p('old', '2')], 'G1', '')).toBeNull()
+  })
+  it('a new store goes by its PIN, or the only customer with that GSTIN, else asks', () => {
+    expect(customerForStore(list, [], 'G1', '1')?.c.id).toBe('a')
+    expect(customerForStore(list, [], 'G1', '9')).toBeNull()
+    expect(customerForStore(list, [], 'G2', '')?.c.id).toBe('x')
+    expect(customerForStore(list, [p('a', '1')], '', '')).toBeNull()
+  })
+  it('never offers a PO form’s own labels as a customer name', () => {
+    expect(guessCustomerNames(['Currency : INR', 'SPOC : Raveena Singh', 'Name', 'P.O. to accompany every delivery', 'Colaba outlet'], new Set(), null, new Set())).toEqual(['Colaba outlet'])
   })
 })

@@ -157,7 +157,7 @@ let custCache: { list: CustomerLite[]; aliases: Map<string, string[]> } | null =
 export async function loadCustomersLite(force = false) {
   if (custCache && !force) return custCache
   const [list, al] = await Promise.all([
-    fetchAll<CustomerLite>('customers', 'id, code, name, phone, gstin, billing_city, default_channel, default_margin, active'),
+    fetchAll<CustomerLite>('customers', 'id, code, name, phone, gstin, billing_city, billing_pin, default_channel, default_margin, active'),
     fetchAll<{ customer_id: string; alias_norm: string }>('customer_aliases', 'customer_id, alias_norm'),
   ])
   const aliases = new Map<string, string[]>()

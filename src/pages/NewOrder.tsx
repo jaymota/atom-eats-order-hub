@@ -15,7 +15,7 @@ import {
 import { cleanOcr, readBarcodeRows, readMessage, type RawItem, type ReadMessage } from '../lib/parse'
 import { readImage, readPoFiles } from '../lib/readers'
 import { CHANNEL_FOR, FORMAT_NAME, type PoLine, type PoRead } from '../lib/po'
-import { guessCustomerNames, resolveCustomer, resolveItems, type CustomerGuess, type CustomerLite, type ResolvedItem } from '../lib/resolve'
+import { customerForStore, guessCustomerNames, resolveCustomer, resolveItems, type CustomerGuess, type CustomerLite, type ResolvedItem } from '../lib/resolve'
 import { supabase } from '../lib/supabase'
 import { isUpdateError, reloadForUpdate } from '../lib/update'
 import { CHANNELS, CHANNEL_HINT } from '../lib/channels'
@@ -34,6 +34,7 @@ interface Analysis {
   items: ResolvedItem[]
   guess: CustomerGuess
   names: string[]
+  po?: PoRead | null
 }
 
 /** A draft line, carrying the PO's own rate and barcode when the item came from a PO. */
@@ -463,11 +464,18 @@ export default function NewOrder() {
     }
     const { list, aliases } = await loadCustomersLite()
     // With a fixed reader we know the store and its GSTIN: look the customer up by those alone.
-    const guess = po
+    let guess = po
       ? resolveCustomer(list, aliases, { phones: [], gstins: po.gstin ? [po.gstin] : [], lines: [po.ship?.name || po.buyer], addressLines: new Set() })
       : resolveCustomer(list, aliases, read)
-    const names = guessCustomerNames(read.lines, read.addressLines, read.billingStart, new Set(items.map((i) => i.raw.line)), read.deliveryStart)
-    const analysis: Analysis = { read, items, guess, names }
+    // Branches share a GSTIN, so that alone can't decide: use the customer this store's earlier orders went to.
+    if (po && !guess.sure && po.ship?.name && po.gstin) {
+      const { data: past } = await supabase.from('orders').select('customer_id, created_at').eq('delivery_name', po.ship.name).neq('stage', 'cancelled')
+        .order('created_at', { ascending: false }).limit(50)
+      const m = customerForStore(list, past ?? [], po.gstin, po.ship.pin)
+      if (m) guess = { matches: [m], sure: true, nameLine: null }
+    }
+    const names = po?.company ? [`${po.company} (${po.buyer.replace(/^[A-Z]{4}\s*-\s*/, '').replace(/\s+-\s+/g, ' ')})`] : po ? [po.ship?.name || po.buyer] : guessCustomerNames(read.lines, read.addressLines, read.billingStart, new Set(items.map((i) => i.raw.line)), read.deliveryStart)
+    const analysis: Analysis = { read, items, guess, names, po }
 
     // Details the message states outright go straight in.
     let d: Draft = {
@@ -597,7 +605,11 @@ export default function NewOrder() {
         {q.kind === 'customer' && (
           <CustomerQuestion an={an} draft={draft} onAnswer={async (c) => {
             if ('id' in c) next(await applyCustomer({ ...draft, learn_customer_alias: c.alias ?? null }, c.id))
-            else next({ ...draft, customer_id: null, customer_name: c.newName })
+            else {
+              // A new buyer from a PO: the PO's address is all we know of them, so bill there (it can be changed on the summary).
+              const s = an.po?.ship
+              next({ ...draft, customer_id: null, customer_name: c.newName, ...(s && !draft.billing_address && { billing_address: s.address, billing_city: s.city, billing_state: s.state || draft.billing_state, billing_pin: s.pin }) })
+            }
             setInfo('')
           }} />
         )}

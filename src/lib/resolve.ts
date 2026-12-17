@@ -124,6 +124,7 @@ export interface CustomerLite {
   phone: string | null
   gstin: string | null
   billing_city: string | null
+  billing_pin?: string | null
   default_channel: string | null
   default_margin: number | null
   active: boolean
@@ -167,6 +168,28 @@ export function resolveCustomer(
   return { matches: matches.map(({ c, why }) => ({ c, why })), sure, nameLine }
 }
 
+/** For a PO from a buyer with many branches (Blinkit has one GSTIN per state, shared by several saved customers):
+ *  the customer this store's earlier orders went to, most used first, then latest. A store never seen before goes by
+ *  the PIN. Only customers with the PO's own GSTIN count, so a wrongly saved order is never copied. */
+export function customerForStore(
+  customers: CustomerLite[], past: { customer_id: string | null; created_at: string }[], gstin: string, pin: string,
+): { c: CustomerLite; why: string } | null {
+  if (!gstin) return null
+  const same = customers.filter((c) => c.active && c.gstin === gstin)
+  const used = new Map<string, { n: number; last: string }>()
+  for (const p of past) {
+    if (!p.customer_id) continue
+    const u = used.get(p.customer_id) ?? { n: 0, last: '' }
+    used.set(p.customer_id, { n: u.n + 1, last: p.created_at > u.last ? p.created_at : u.last })
+  }
+  const before = same.filter((c) => used.has(c.id))
+    .sort((a, b) => used.get(b.id)!.n - used.get(a.id)!.n || used.get(b.id)!.last.localeCompare(used.get(a.id)!.last))
+  if (before.length) return { c: before[0], why: 'used for this store before' }
+  if (same.length === 1) return { c: same[0], why: 'same GSTIN' }
+  const near = pin ? same.filter((c) => c.billing_pin === pin) : []
+  return near.length === 1 ? { c: near[0], why: 'same GSTIN and PIN' } : null
+}
+
 /** Likely names for a new customer, best first: the first line of the billing block or of an
  *  address, a name before the first comma of an address, or short lines like "Colaba outlet". */
 export function guessCustomerNames(lines: string[], addressLines: Set<number>, billingStart: number | null, itemLines: Set<number>, deliveryStart: number | null = null): string[] {
@@ -195,6 +218,7 @@ export function guessCustomerNames(lines: string[], addressLines: Set<number>, b
   const short: { v: string; d: number }[] = []
   lines.forEach((l, i) => {
     if (!l || addressLines.has(i) || itemLines.has(i) || chatty.test(l) || /^(?:gstin|gst|contact|phone|margin|po)\b/i.test(l)) return
+    if (/^(?:currency|spoc|e-?mail|pan|cin|vendor|payment|p\.\s?o\.|reference|remarks|prepared by)\b|^p\.\s?o\.|^(?:name|date|address|details|by|to)\s*:?$/i.test(l)) return // a PO form's own labels
     if (/^\d+\s*[a-z]{0,6}$/i.test(l) || /^(?:pkts?|pcs|qty|nos)$/i.test(l) || /^(?:billing|bill to|delivery|del\.? ?add|shipping|ship to)\b/i.test(l)) return
     if (l.split(/\s+/).length <= 5 && !/\d{3,}/.test(l)) short.push({ v: l, d: dist(i) })
     const afterPhone = /\d{5}\s*-\s*([a-z][a-z .]{2,40})$/i.exec(l)?.[1]

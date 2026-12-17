@@ -25,6 +25,7 @@ export interface PoRead {
   payment_terms: string
   revised: boolean
   buyer: string          // store / buyer name to look the customer up with
+  company?: string       // the company being invoiced, when the PO names it apart from the store
   gstin: string
   ship: PoShip | null
   items: PoLine[]
@@ -112,13 +113,15 @@ export function blinkitPdfItems(text: string): PoLine[] {
   return items
 }
 
-/** Blinkit's PDF header: store, PO date, delivery date, expiry date, delivery address. */
+/** Blinkit's PDF header: store, PO date, delivery date, expiry date, delivery address.
+ *  Blinkit buys through two companies with the same layout: Zomato Hyperpure ("ZHPL - store") and
+ *  Blink Commerce ("BCPL - feeder warehouse"). Each has its own GSTINs. */
 export function blinkitHeader(text: string): Omit<PoRead, 'items' | 'format'> | null {
-  if (!/Zomato Hyperpure|ZHPL/i.test(text) || !/P\.O\. Number/i.test(text)) return null
+  if (!/Zomato Hyperpure|ZHPL|Blink Commerce|BCPL/i.test(text) || !/P\.O\. Number/i.test(text)) return null
   const lines = text.split('\n').map((l) => l.trim())
-  const store = lines.find((l) => /^ZHPL\b/.test(l)) ?? ''
+  const store = lines.find((l) => /^(ZHPL|BCPL)\b/.test(l)) ?? ''
   // "Delivered To : Zomato Hyperpure Private Limited  GST No. : 07…", then the address, until the item table (#)
-  const at = lines.findIndex((l, i) => /^Delivered\b/.test(l) && /Zomato|Hyperpure/i.test(l) && i > 0)
+  const at = lines.findIndex((l, i) => /^Delivered\b/.test(l) && /Zomato|Hyperpure|Blink Commerce/i.test(l) && i > 0)
   const addr: string[] = []
   if (at >= 0) {
     for (const l of lines.slice(at + 1)) {
@@ -128,14 +131,21 @@ export function blinkitHeader(text: string): Omit<PoRead, 'items' | 'format'> | 
     }
   }
   const gstin = grab(lines[at] ?? '', /GST No\.\s*:\s*(\w{15})/) || theirGstin(text)
+  const ship = addr.length ? shipFrom([addr.join(' ')], gstin, store || 'Blinkit') : null
+  if (ship) {
+    ship.city = ship.city.replace(/\s+(Tahashil|Tehsil|Taluka?)$/i, '')
+    // "…, Telangana State, 500101" has no city: the store name does ("BCPL - Hyderabad H3 …").
+    if (/\bstate$/i.test(ship.city)) ship.city = grab(store, /^[A-Z]{4}\s*-\s*([A-Za-z]+)/)
+  }
+  const company = grab(lines[at] ?? '', /^Delivered\s*(?:To)?\s*:?\s*(.+?)(?:\s{2,}|\s+GST No|$)/)
   return {
-    po_number: grab(text, /P\.O\. Number\s*:\s*(\d+)/), po_date: poDate(grab(text, /\bDate\s*:\s*([A-Za-z]{3}\.? \d{1,2}, \d{4})/)),
-    delivery_date: poDate(grab(text, /PO delivery date\s*:\s*([A-Za-z]{3}\.? \d{1,2}, \d{4})/i)),
-    expiry_date: poDate(grab(text, /PO expiry date\s*:\s*([A-Za-z]{3}\.? \d{1,2}, \d{4})/i)),
+    po_number: grab(text, /P\.O\. Number\s*:\s*(\d+)/), po_date: poDate(grab(text, /\bDate\s*:\s*([A-Za-z]{3,9}\.? \d{1,2}, \d{4})/)),
+    delivery_date: poDate(grab(text, /PO delivery(?: date)?\s*:\s*([A-Za-z]{3,9}\.? \d{1,2}, \d{4})/i)),
+    expiry_date: poDate(grab(text, /PO expiry(?: date)?\s*:\s*([A-Za-z]{3,9}\.? \d{1,2}, \d{4})/i)),
     payment_terms: grab(text, /Payment Terms\s*:\s*([^\n]+?)(?:\s{2}|$)/m),
     // "PO Type : PO" on a normal PO; anything else (amendment, revision) counts as revised.
-    revised: !!grab(text, /PO Type\s*:\s*(\S+)/i) && !/^PO$/i.test(grab(text, /PO Type\s*:\s*(\S+)/i)), buyer: store || 'Zomato Hyperpure', gstin,
-    ship: addr.length ? shipFrom([addr.join(' ')], gstin, store || 'Zomato Hyperpure') : null,
+    revised: !!grab(text, /PO Type\s*:\s*(\S+)/i) && !/^PO$/i.test(grab(text, /PO Type\s*:\s*(\S+)/i)), buyer: store || company || 'Zomato Hyperpure', company, gstin,
+    ship: ship && { ...ship, name: store || company || 'Zomato Hyperpure' },
   }
 }
 

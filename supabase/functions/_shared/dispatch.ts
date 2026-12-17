@@ -16,7 +16,7 @@ const STATUS: Record<string, string> = { invoiced: 'Invoiced', dispatched: 'Disp
 export function toCheck(o: DispatchOrder): string {
   const out: string[] = []
   if (o.stage === 'invoiced') out.push('Not dispatched')
-  else if (!clean(o.tracking_no)) out.push('No tracking')
+  else if (!clean(o.tracking_no) && !/pick\s*-?up|self/i.test(o.courier ?? '')) out.push('No tracking') // collected orders have none
   if (o.estimate_value != null && o.invoice_value != null && Math.abs(Number(o.invoice_value) - Number(o.estimate_value)) > 1) out.push(`Invoice ≠ order value (${Number(o.estimate_value)})`)
   if (o.po_expiry && o.dispatch_date && o.dispatch_date > o.po_expiry) out.push('Dispatched after PO expiry')
   return out.join(', ')

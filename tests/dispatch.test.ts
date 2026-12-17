@@ -8,6 +8,7 @@ describe('dispatch sheet', () => {
   it('says what needs checking', () => {
     expect(toCheck(o({}))).toBe('')
     expect(toCheck(o({ tracking_no: ' ' }))).toBe('No tracking')
+    expect(toCheck(o({ tracking_no: null, courier: 'Customer pickup' }))).toBe('')
     expect(toCheck(o({ stage: 'invoiced', dispatch_date: null, tracking_no: null }))).toBe('Not dispatched')
     expect(toCheck(o({ invoice_value: 150, dispatch_date: '2026-12-11' }))).toBe('Invoice ≠ order value (99.5), Dispatched after PO expiry')
   })

@@ -1,9 +1,10 @@
 // The three to-do lists: Plan (ops), Invoice (accounts), Dispatch (ops). Many orders at once.
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Badge, Button, Card, ErrorBox, Input, OkBox, Select } from '../components/ui'
+import CourierSelect from '../components/CourierSelect'
+import { Badge, Button, Card, ErrorBox, Input, OkBox } from '../components/ui'
 import { useAuth } from '../lib/auth'
-import { COURIERS, age, attachFile, can, isLate, notify, rupees, todayIST, type Stage } from '../lib/stages'
+import { age, attachFile, can, isLate, notify, rupees, todayIST, type Stage } from '../lib/stages'
 import { supabase } from '../lib/supabase'
 import { todoChanged } from '../lib/todo'
 import Orders, { itemsShort } from './Orders'
@@ -229,10 +230,7 @@ interface Disp { on: boolean; courier: string; tracking_no: string; boxes: strin
 export function DispatchFields({ v, set }: { v: Disp; set: (v: Disp) => void }) {
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-      <Select value={v.courier} onChange={(e) => set({ ...v, courier: e.target.value })} aria-label="Courier">
-        <option value="">Courier…</option>
-        {COURIERS.map((c) => <option key={c}>{c}</option>)}
-      </Select>
+      <CourierSelect value={v.courier} onChange={(courier) => set({ ...v, courier })} empty="Courier…" />
       <Input placeholder="Docket no." value={v.tracking_no} onChange={(e) => set({ ...v, tracking_no: e.target.value })} aria-label="Docket number" />
       <Input inputMode="numeric" placeholder="Boxes" value={v.boxes} onChange={(e) => set({ ...v, boxes: e.target.value.replace(/\D/g, '') })} aria-label="Boxes" />
       <Input placeholder="Note" value={v.dispatch_note} onChange={(e) => set({ ...v, dispatch_note: e.target.value })} aria-label="Note" />
@@ -267,7 +265,7 @@ export async function saveTracking(id: string, v: Disp, dispatch_date?: string) 
 }
 
 export const blankDisp = (o: { courier_pref: string | null; boxes?: number | null }): Disp =>
-  ({ on: false, courier: COURIERS.find((c) => c.toLowerCase() === (o.courier_pref ?? '').toLowerCase()) ?? 'DTDC', tracking_no: '', boxes: o.boxes ? String(o.boxes) : '', dispatch_note: '' })
+  ({ on: false, courier: o.courier_pref || 'DTDC', tracking_no: '', boxes: o.boxes ? String(o.boxes) : '', dispatch_note: '' })
 
 /** The dispatch details already saved, ready to edit. */
 export const savedDisp = (o: { shipping_charge: number; courier: string | null; tracking_no: string | null; boxes: number | null; dispatch_note: string | null }): Disp =>

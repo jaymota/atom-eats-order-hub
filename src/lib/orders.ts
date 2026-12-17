@@ -9,7 +9,6 @@ import { supabase } from './supabase'
 // Channels where the party usually sends a PO (without one, the Hub makes its own PO number).
 export const PO_CHANNELS = ['Modern Retail', 'Quick Commerce']
 export const PAYMENT_TYPES = ['Prepaid', 'Credit', 'COD', 'Cheque', 'FOC'] as const
-export const COURIERS = ['DTDC', 'Porter', 'Customer pickup', 'Other']
 
 export type PriceBasis = 'mrp_minus_margin' | 'po_rate' | 'agreed_rate' | 'foc'
 export const BASIS_LABEL: Record<PriceBasis, string> = {

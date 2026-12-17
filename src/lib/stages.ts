@@ -38,8 +38,6 @@ export function age(receivedAt: string): string {
 export const rupees = (n: number | null | undefined) =>
   n == null ? '—' : `₹${Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
 
-export const COURIERS = ['DTDC', 'Porter', 'Customer pickup', 'Other'] as const
-
 /** Who may do what (the database checks this too). */
 export const can = {
   plan: (r?: string) => ['super_admin', 'admin', 'manager', 'ops'].includes(r ?? ''),

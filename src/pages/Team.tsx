@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Badge, Button, Card, ErrorBox, Field, Input, Select } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { ROLE_HELP, ROLE_NAMES, ago, isFullAdmin, type Role } from '../lib/format'
+import { askCourier, removeCourier, useCouriers } from '../lib/couriers'
 import { callFn, supabase } from '../lib/supabase'
 
 interface Person {
@@ -234,6 +235,33 @@ export default function Team() {
           <Card className="p-0 sm:p-0"><ul className="divide-y divide-stone-100">{switchedOff.map(row)}</ul></Card>
         </>
       )}
+
+      {admin && <Couriers />}
     </div>
+  )
+}
+
+/** The courier list: add one, or take one off (past orders keep it). */
+function Couriers() {
+  const list = useCouriers()
+  const [error, setError] = useState('')
+  return (
+    <Card>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h3 className="font-semibold text-ae-blue">Couriers</h3>
+        <Button tone="plain" className="min-h-10 px-3 text-sm" onClick={() => askCourier()}>+ Add courier</Button>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {list.map((c) => (
+          <span key={c.name} className="flex items-center gap-1 rounded-full border border-stone-300 bg-white px-3 py-1 text-sm">
+            {c.name}
+            {!['DTDC', 'Customer pickup', 'Other'].includes(c.name) && (
+              <button type="button" aria-label={`Remove ${c.name}`} className="px-1 text-stone-400" onClick={() => confirm(`Remove ${c.name}? Past orders keep it.`) && removeCourier(c.name).then(() => setError(''), (e) => setError((e as Error).message))}>✕</button>
+            )}
+          </span>
+        ))}
+      </div>
+      <ErrorBox>{error}</ErrorBox>
+    </Card>
   )
 }

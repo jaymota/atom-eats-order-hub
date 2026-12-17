@@ -2,10 +2,10 @@
 // Shopify marks each order fulfilled with its tracking and emails the customer as usual.
 import { useMemo, useRef, useState } from 'react'
 import { Badge, Button, Card, ErrorBox, Input, OkBox, Select } from './ui'
+import CourierSelect from './CourierSelect'
+import { findCourier, loadCouriers } from '../lib/couriers'
 import { matchOrder, trackingFrom, type OpenOrder } from '../lib/labels'
 import { SUPABASE_KEY, SUPABASE_URL, supabase } from '../lib/supabase'
-
-export const ONLINE_COURIERS = ['DTDC', 'Blue Dart', 'Delhivery', 'Porter']
 
 interface Line { key: string; photo?: string; tracking: string; fromText: boolean; orderId: number | null; sure: boolean; courier: string; done?: string; error?: string }
 
@@ -61,12 +61,13 @@ export default function TrackingTools({ open, onDone }: { open: OpenOrder[]; onD
       const col = (re: RegExp) => head.findIndex((c) => re.test(c))
       const cNo = col(/order/), cTrack = col(/track|awb|docket/), cCourier = col(/courier|carrier/)
       if (cNo < 0 || cTrack < 0) throw new Error('The file needs “Order no.” and “Tracking no.” columns.')
+      const couriers = (await loadCouriers()).filter((c) => c.online)
       const byName = new Map(open.map((o) => [o.name.replace('#', ''), o]))
       setLines(rows.slice(1).filter((r) => String(r[cNo]).trim()).map((r, i) => {
         const o = byName.get(String(r[cNo]).replace(/\D/g, ''))
         const c = String(r[cCourier] ?? '').trim()
         return { key: `${Date.now()}-${i}`, tracking: String(r[cTrack]).trim().toUpperCase(), fromText: false, orderId: o?.id ?? null, sure: !!o,
-          courier: ONLINE_COURIERS.find((x) => x.toLowerCase().replace(/\s/g, '') === c.toLowerCase().replace(/\s/g, '')) ?? 'DTDC' }
+          courier: findCourier(couriers, c) ?? 'DTDC' }
       }))
     } catch (e) { setError((e as Error).message) }
   }
@@ -109,10 +110,7 @@ export default function TrackingTools({ open, onDone }: { open: OpenOrder[]; onD
     <Card className="space-y-3 p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold text-ae-blue">Check tracking ({lines.length})</h3>
-        <Select className="min-h-9 max-w-40 text-sm" aria-label="Courier for all" value="" onChange={(e) => e.target.value && setLines(lines.map((l) => (l.done ? l : { ...l, courier: e.target.value })))}>
-          <option value="">Courier for all…</option>
-          {ONLINE_COURIERS.map((c) => <option key={c}>{c}</option>)}
-        </Select>
+        <CourierSelect online className="min-h-9 max-w-40 text-sm" label="Courier for all" empty="Courier for all…" value="" onChange={(courier) => courier && setLines((ls) => ls!.map((l) => (l.done ? l : { ...l, courier })))} />
       </div>
       <ul className="divide-y divide-stone-100">
         {lines.map((l) => {
@@ -129,9 +127,7 @@ export default function TrackingTools({ open, onDone }: { open: OpenOrder[]; onD
                 {o && !open.includes(o) && <option value={o.id}>{o.name}</option>}
                 {open.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.customer ?? ''}{x.city ? ` · ${x.city}` : ''}</option>)}
               </Select>
-              <Select className="col-start-2 min-h-10 text-sm sm:col-start-auto" aria-label="Courier" value={l.courier} disabled={!!l.done} onChange={(e) => set(l.key, { courier: e.target.value })}>
-                {ONLINE_COURIERS.map((c) => <option key={c}>{c}</option>)}
-              </Select>
+              <CourierSelect online className="col-start-2 min-h-10 text-sm sm:col-start-auto" value={l.courier} disabled={!!l.done} onChange={(courier) => set(l.key, { courier })} />
               <div className="col-start-3 row-start-1 flex items-center gap-1 justify-self-end sm:col-start-auto sm:row-start-auto">
                 {l.done ? <Badge tone="green">Fulfilled</Badge> : twice(l) ? <Badge tone="amber">Twice</Badge> : l.error ? <Badge tone="red">{l.error}</Badge> : null}
                 {!l.done && <button type="button" aria-label="Remove" className="px-2 text-stone-400" onClick={() => setLines(lines.filter((x) => x.key !== l.key))}>✕</button>}
@@ -162,9 +158,7 @@ export function OneTracking({ id, onDone }: { id: number; onDone: () => void }) 
     <div className="space-y-1">
       <div className="flex flex-wrap gap-2">
         <Input className="min-h-10 w-40 font-mono text-sm" placeholder="Tracking no." aria-label="Tracking no." value={tracking} onChange={(e) => setTracking(e.target.value.toUpperCase().replace(/\s/g, ''))} />
-        <Select className="min-h-10 w-32 text-sm" aria-label="Courier" value={courier} onChange={(e) => setCourier(e.target.value)}>
-          {ONLINE_COURIERS.map((c) => <option key={c}>{c}</option>)}
-        </Select>
+        <CourierSelect online className="min-h-10 w-32 text-sm" value={courier} onChange={setCourier} />
         <Button className="min-h-10 px-3 text-sm" disabled={busy || !tracking} onClick={async () => {
           setBusy(true); setError('')
           try {

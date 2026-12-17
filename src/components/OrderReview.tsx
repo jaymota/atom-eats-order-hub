@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { isBulk, productLabel, useCatalog } from '../lib/catalog'
 import { GST_STATES, gstinState } from '../lib/match'
 import {
-  BASIS_LABEL, applyCustomer, applyFoc, COURIERS, PAYMENT_TYPES, PO_CHANNELS, draftTotal, findRepeat, lineRate, mustHave, newKey, saveDraft, stateFromGstin, stillMissing,
+  BASIS_LABEL, applyCustomer, applyFoc, PAYMENT_TYPES, PO_CHANNELS, draftTotal, findRepeat, lineRate, mustHave, newKey, saveDraft, stateFromGstin, stillMissing,
   type Draft, type DraftLine, type PriceBasis,
 } from '../lib/orders'
 import { useAuth } from '../lib/auth'
@@ -14,6 +14,7 @@ import { supabase } from '../lib/supabase'
 import { CHANNELS, CHANNEL_HINT } from '../lib/channels'
 import { ProductPicker } from '../pages/Checks'
 import AddProduct from './AddProduct'
+import CourierSelect from './CourierSelect'
 import CustomerSearch from './CustomerSearch'
 import { Button, Card, ErrorBox, Field, Input, Select } from './ui'
 import type { Product } from '../lib/catalog'
@@ -253,7 +254,7 @@ export default function OrderReview({ draft, setDraft, onBack, onSaved }: { draf
             <Select {...inp('payment_type')}><option value="">Choose…</option>{PAYMENT_TYPES.map((t) => <option key={t}>{t}</option>)}</Select>
           </Field>
           <Field label="Courier">
-            <Select {...inp('courier_pref')}><option value="">—</option>{COURIERS.map((t) => <option key={t}>{t}</option>)}</Select>
+            <CourierSelect value={d.courier_pref} onChange={(v) => set('courier_pref', v)} empty="—" />
           </Field>
           <Field label="Shipping charge ₹" hint="Accounts adds this to the invoice">
             <Input inputMode="decimal" placeholder="0" value={d.shipping_charge ?? ''} onChange={(e) => { const v = e.target.value.replace(/[^\d.]/g, ''); setDraft({ ...d, shipping_charge: v === '' ? null : Number(v) }) }} />

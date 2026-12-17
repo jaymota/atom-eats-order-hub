@@ -434,3 +434,6 @@ verify_jwt = false
 
 [functions.shopify-fulfil]
 verify_jwt = false
+
+[functions.dispatch-feed]
+verify_jwt = false

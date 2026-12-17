@@ -58,6 +58,8 @@ describe('sticker pages', () => {
   it('variety packs show the whole pack (5 × 30 g = 150 g), not one packet', () => {
     expect(shortName('Spicy Pretzels Variety Pack - Pack of 1 · 30 g', 'X')).toBe('Spicy Pretzels Variety Pack (150 g – 5 × 30 g)')
     expect(shortName('Choco Pretzel Variety Pack - Pack of 3 · 30 g', 'X')).toBe('Choco Pretzel Variety Pack - Pack of 3 (150 g – 5 × 30 g)')
+    expect(shortName('Spicy Pretzels Variety Pack - Pack of 1 · 150 g', 'X')).toBe('Spicy Pretzels Variety Pack (150 g – 5 × 30 g)')
+    expect(shortName('Variety Pack - White, Milk & Dark Chocolate Dipped Pretzels (Pack of 3) · 30 g', 'X')).toBe('Variety Pack - White, Milk & Dark Chocolate Dipped Pretzels (Pack of 3) (30 g)')
     expect(shortName('Hot Honey Potato Chips · 60 g', 'X')).toBe('Hot Honey Potato Chips (60 g)')
   })
 })

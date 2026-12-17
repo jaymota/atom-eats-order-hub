@@ -94,9 +94,10 @@ export function differences(order: StickerLine[], boxes: Box[]): { sku: string; 
 export function shortName(name: string | null | undefined, sku: string) {
   if (!name) return sku
   const [base, size] = name.split(' · ')
-  // A variety pack holds 5 packets: the product list gives one packet's size (30 g), the box holds 150 g packs.
-  const each = size && /variety pack/i.test(base) ? size.trim().match(/^(\d+(?:\.\d+)?)\s*g$/i) : null
-  const shown = each ? `${Number(each[1]) * 5} g – 5 × ${each[1]} g` : size?.trim()
+  // The Pretzel variety packs are 5 × 30 g. Older orders were saved with one packet's size (30 g), newer ones
+  // with the pack's (150 g). Other variety packs (e.g. White, Milk & Dark: 3 packets) keep their own size.
+  const five = /pretzels? variety pack/i.test(base) && /^(30|150)\s*g$/i.test(size?.trim() ?? '')
+  const shown = five ? '150 g – 5 × 30 g' : size?.trim()
   return `${base.replace(/\s*-\s*Pack of 1$/i, '').trim()}${shown ? ` (${shown})` : ''}`
 }
 
